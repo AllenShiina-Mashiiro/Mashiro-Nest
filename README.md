@@ -243,7 +243,7 @@ docker compose down
 | `ADMIN_PASSWORD` | 至少 12 位的管理员密码 |
 | `STORAGE_DRIVER=s3` | Serverless 持久化文件存储 |
 | `S3_*` | S3 / R2 对象存储配置 |
-| `REDIS_URL` | 可选；多实例部署建议使用共享 Redis |
+| `REDIS_URL` | 可选；不配置时公开内容使用 Next.js Data Cache，无需单独的 Redis 服务器 |
 
 首次上线前，在受信任的终端或受保护的 CI/CD 发布任务中，使用**生产数据库**连接信息执行：
 

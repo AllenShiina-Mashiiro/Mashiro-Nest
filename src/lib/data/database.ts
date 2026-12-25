@@ -656,9 +656,17 @@ export const databaseStore: Store = {
   },
 
   async stats(): Promise<SiteStats> {
-    const posts = await this.listPosts();
-    const [tagCount, categoryCount, viewSum, userCount, momentCount] =
+    // 用聚合代替「先把全部文章（含正文）查出来再数」，少一趟串行往返。
+    const [published, tagCount, categoryCount, viewSum, userCount, momentCount] =
       await Promise.all([
+        prisma.post.aggregate({
+          where: { published: true },
+          _count: { _all: true },
+          _sum: { wordCount: true },
+        }) as unknown as Promise<{
+          _count: { _all: number };
+          _sum: { wordCount: number | null };
+        }>,
         prisma.tag.count(),
         prisma.category.count(),
         prisma.post.aggregate({ _sum: { views: true } }) as unknown as Promise<{
@@ -672,8 +680,8 @@ export const databaseStore: Store = {
     const days = Math.max(1, Math.round((Date.now() - started) / 86_400_000));
 
     return {
-      posts: posts.length,
-      words: posts.reduce((total, post) => total + post.wordCount, 0),
+      posts: published._count._all,
+      words: published._sum.wordCount ?? 0,
       tags: tagCount,
       categories: categoryCount,
       views: viewSum._sum.views ?? 0,
@@ -716,13 +724,47 @@ export const databaseStore: Store = {
     };
   },
 
+  async getSessionUser(email) {
+    return prisma.user.findUnique({
+      where: { email: email.toLowerCase() },
+      select: {
+        id: true,
+        username: true,
+        displayName: true,
+        email: true,
+        role: true,
+        avatarUrl: true,
+      },
+    });
+  },
+
   async listUsers(): Promise<PublicUser[]> {
+    // 计数随列表一起查出来，不再对每个用户额外发 4 条查询。
     const rows = (await prisma.user.findMany({
       orderBy: [{ role: "asc" }, { createdAt: "asc" }],
-    })) as unknown as UserRow[];
-    const result: PublicUser[] = [];
-    for (const row of rows) result.push(toPublic(row, await countsFor(row.id)));
-    return result;
+      include: {
+        _count: {
+          select: {
+            followers: true,
+            following: true,
+            posts: { where: { published: true } },
+            moments: true,
+          },
+        },
+      },
+    })) as unknown as Array<
+      UserRow & {
+        _count: { followers: number; following: number; posts: number; moments: number };
+      }
+    >;
+    return rows.map((row) =>
+      toPublic(row, {
+        followers: row._count.followers,
+        following: row._count.following,
+        postCount: row._count.posts,
+        momentCount: row._count.moments,
+      }),
+    );
   },
 
   async countUsers() {
