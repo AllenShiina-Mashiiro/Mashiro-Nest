@@ -5,7 +5,7 @@ import { MediaLibrary } from "@/components/admin/media-library";
 import { StorageTester } from "@/components/admin/storage-tester";
 import { getSession } from "@/lib/auth";
 import { storageStatus } from "@/lib/media";
-import { listMediaWithUsage, scanMedia } from "@/lib/media-refs";
+import { loadMediaLibrary } from "@/lib/media-refs";
 
 export const dynamic = "force-dynamic";
 
@@ -15,9 +15,8 @@ export const metadata: Metadata = {
 };
 
 export default async function MediaPage() {
-  const [items, report, session] = await Promise.all([
-    listMediaWithUsage(),
-    scanMedia(),
+  const [{ items, report }, session] = await Promise.all([
+    loadMediaLibrary(),
     getSession(),
   ]);
   const isAdmin = session?.role === "ADMIN";

@@ -14,6 +14,7 @@ import {
 import { UserAvatar } from "@/components/user-avatar";
 import { getSession } from "@/lib/auth";
 import { getMoments, getPosts, getStats, listUsers } from "@/lib/data";
+import { dataCacheEnabled } from "@/lib/cache";
 import { hasRedis } from "@/lib/redis";
 import { storageStatus } from "@/lib/media";
 import { formatDate, formatNumber } from "@/lib/utils";
@@ -49,7 +50,12 @@ export default async function AdminDashboardPage() {
 
   const systems = [
     { label: "数据库", value: "PostgreSQL", ok: true, icon: HardDrive },
-    { label: "缓存", value: hasRedis() ? "Redis" : "内存（降级）", ok: hasRedis(), icon: Zap },
+    {
+      label: "缓存",
+      value: hasRedis() ? "Redis" : dataCacheEnabled() ? "Next.js Data Cache" : "内存（降级）",
+      ok: hasRedis() || dataCacheEnabled(),
+      icon: Zap,
+    },
     {
       label: "对象存储",
       value: storage.driver === "s3" ? `S3 · ${storage.bucket ?? ""}` : "本地 public/uploads",

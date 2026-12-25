@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { ArrowUpRight, Mail, MapPin, Sparkles } from "lucide-react";
 import { Hero } from "@/components/hero";
 import { ProfileCard } from "@/components/profile-card";
@@ -26,6 +27,11 @@ const STACK = [
   { name: "Tailwind CSS v4", detail: "设计令牌与玻璃拟态，暗色模式跟随系统", color: "#8fe0f4" },
 ];
 
+/** 查 IP 归属地要等外部接口（最多 700ms），单独流式输出，别卡住整页。 */
+async function VisitorLocation() {
+  return <>{(await visitorLocation()) || "未知"}</>;
+}
+
 export default async function AboutPage() {
   const [settings, page, stats, users] = await Promise.all([
     getSettings(),
@@ -36,9 +42,8 @@ export default async function AboutPage() {
 
   const owner = users.find((user) => user.role === "ADMIN") ?? users[0] ?? null;
   const rendered = page ? await renderMarkdown(page.content) : null;
-  const visitor = await visitorLocation();
-  // 位置优先用后台填的，没填就按访问者 IP 归属地显示（失败则留空）。
-  const location = owner?.location?.trim() || visitor;
+  // 位置优先用后台填的，没填就按访问者 IP 归属地显示（失败则显示「未知」）。
+  const location = owner?.location?.trim();
   const images = settings.heroImages?.length ? settings.heroImages : ["/images/banner.svg"];
   const heroImage = pickHeroImage(images, settings.heroRotateMinutes);
 
@@ -67,7 +72,11 @@ export default async function AboutPage() {
                     <MapPin className="h-3 w-3" /> 位置
                   </span>
                   <span className="max-w-[140px] truncate text-right font-semibold text-ink-600 dark:text-white/80">
-                    {location || "未知"}
+                    {location || (
+                      <Suspense fallback="…">
+                        <VisitorLocation />
+                      </Suspense>
+                    )}
                   </span>
                 </li>
                 <li className="flex items-center justify-between">

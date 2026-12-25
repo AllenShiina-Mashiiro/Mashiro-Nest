@@ -26,9 +26,7 @@ export async function referencedKeys() {
   return keys;
 }
 
-export async function scanMedia(): Promise<OrphanReport> {
-  const [items, keys] = await Promise.all([listMedia(), referencedKeys()]);
-
+function buildReport(items: MediaItem[], keys: Set<string>): OrphanReport {
   const unique = dedupeMedia(items);
   const orphans = unique.filter((item) => !keys.has(item.key));
   const duplicates = items.length - unique.length;
@@ -42,8 +40,23 @@ export async function scanMedia(): Promise<OrphanReport> {
   };
 }
 
+export async function scanMedia(): Promise<OrphanReport> {
+  const [items, keys] = await Promise.all([listMedia(), referencedKeys()]);
+  return buildReport(items, keys);
+}
+
+function withUsage(items: MediaItem[], keys: Set<string>) {
+  return dedupeMedia(items).map((item) => ({ ...item, used: keys.has(item.key) }));
+}
+
 /** Media list plus an "is it used" flag, for the library grid. */
 export async function listMediaWithUsage() {
   const [items, keys] = await Promise.all([listMedia(), referencedKeys()]);
-  return dedupeMedia(items).map((item) => ({ ...item, used: keys.has(item.key) }));
+  return withUsage(items, keys);
+}
+
+/** 媒体库页面用：列表和孤儿报告共用同一次扫描，不再各扫一遍。 */
+export async function loadMediaLibrary() {
+  const [items, keys] = await Promise.all([listMedia(), referencedKeys()]);
+  return { items: withUsage(items, keys), report: buildReport(items, keys) };
 }
