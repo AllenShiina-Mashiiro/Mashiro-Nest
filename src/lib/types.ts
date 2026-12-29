@@ -277,6 +277,13 @@ export type Store = {
   getUserById(id: string): Promise<PublicUser | null>;
   getUserByUsername(username: string): Promise<PublicUser | null>;
   getUserByEmail(email: string): Promise<UserRecord | null>;
+  /** 登录态校验专用：只查一行，不统计粉丝/文章数。 */
+  getSessionUser(
+    email: string,
+  ): Promise<Pick<
+    UserRecord,
+    "id" | "username" | "displayName" | "email" | "role" | "avatarUrl"
+  > | null>;
   listUsers(): Promise<PublicUser[]>;
   countUsers(): Promise<number>;
   createUser(input: {

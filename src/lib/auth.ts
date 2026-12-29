@@ -1,6 +1,7 @@
 import { compare, hash } from "bcryptjs";
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import { cache } from "react";
 import { storeInstance } from "@/lib/data";
 import type { PublicUser, Role } from "@/lib/types";
 
@@ -55,7 +56,8 @@ export async function destroySession() {
   store.delete(SESSION_COOKIE);
 }
 
-export async function getSession(): Promise<SessionUser | null> {
+/** cache()：同一次请求里 layout 和 page 都会调用，只查一次数据库。 */
+export const getSession = cache(async (): Promise<SessionUser | null> => {
   const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value;
   if (!token) return null;
@@ -73,20 +75,11 @@ export async function getSession(): Promise<SessionUser | null> {
   // 旧 token 不会让页面/权限判断停留在过期状态。
   try {
     const { storeInstance } = await import("@/lib/data");
-    const record = await (await storeInstance()).getUserByEmail(email);
-    if (!record) return null;
-    return {
-      id: record.id,
-      username: record.username,
-      displayName: record.displayName,
-      email: record.email,
-      role: record.role,
-      avatarUrl: record.avatarUrl,
-    };
+    return await (await storeInstance()).getSessionUser(email);
   } catch {
     return null;
   }
-}
+});
 
 export function toSessionUser(user: PublicUser, email: string): SessionUser {
   return {
